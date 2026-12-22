@@ -1,4 +1,4 @@
-// LandKit AutoFocus pilot — run via File > Scripts > Run Script File.
+// LandKit AutoFocus pilot v2 — run via File > Scripts > Run Script File.
 // Creates a separate composition. Never adjusts the original.
 (function () {
     function fail(m) { throw new Error(m); }
@@ -142,23 +142,42 @@
             yp.setInterpolationTypeAtKey(j, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
             yp.setTemporalEaseAtKey(j, [new KeyframeEase(0,33.333)], [new KeyframeEase(0,33.333)]);
         }
-        // Restore normal preview in the test copy, hide analysis layers.
-        for (var m = 1; m <= copy.numLayers; m++) copy.layer(m).solo = false;
-        d.enabled = false; d.audioEnabled = false;
-        for (var r = 1; r <= copy.numLayers; r++) {
-            if (copy.layer(r).name.toLowerCase() === "reference") { copy.layer(r).enabled = false; copy.layer(r).audioEnabled = false; }
+        // Preview is optional: retain generated keyframes even if an AE UI
+        // restriction prevents a preview switch from being changed.
+        var previewNote = "";
+        for (var m = 1; m <= copy.numLayers; m++) {
+            var layer = copy.layer(m);
+            try {
+                // AE rejects even assigning false to Solo on disabled layers.
+                if (layer.enabled && layer.solo) layer.solo = false;
+            } catch (soloError) { previewNote = "\nSome preview switches could not be reset. Disable Solo manually in the TEST copy."; }
         }
-        s.enabled = true;
-        // Work area marks ONLY the reviewed test range.
-        copy.workAreaStart = 0;
-        copy.workAreaDuration = Math.min(copy.duration, end);
-        copy.workAreaStart = start;
-        copy.workAreaDuration = end-start;
-        copy.time = start;
-        copy.openInViewer();
+        try {
+            d.enabled = false;
+            if (d.hasAudio) d.audioEnabled = false;
+            for (var r = 1; r <= copy.numLayers; r++) {
+                var refLayer = copy.layer(r);
+                if (refLayer.name.toLowerCase() === "reference") {
+                    refLayer.enabled = false;
+                    if (refLayer.hasAudio) refLayer.audioEnabled = false;
+                }
+            }
+            s.enabled = true;
+        } catch (visibilityError) {
+            previewNote += "\nHide the Change Detection and Reference layers and enable Sidebar manually in the TEST copy.";
+        }
+        try {
+            // Set duration BEFORE moving the work area forward.
+            copy.workAreaStart = 0;
+            copy.workAreaDuration = end-start;
+            copy.workAreaStart = start;
+            copy.time = start;
+        } catch (areaError) { previewNote += "\nSet the test work area manually from " + start.toFixed(2) + " to " + end.toFixed(2) + " seconds."; }
+        try { copy.openInViewer(); }
+        catch (viewerError) { previewNote += "\nOpen " + copy.name + " in the Project panel."; }
         alert("Created " + events + " proposed focus movements (" + times.length + " Y keyframes) in a separate test composition.\n" +
               "Review only the " + (end-start).toFixed(1) + "-second work area. Existing Y animation was replaced ONLY in the copy. Original unchanged.\n" +
-              "Localized samples: " + localized + " / " + samples + ". Broad changes were ignored.");
+              "Localized samples: " + localized + " / " + samples + ". Broad changes were ignored." + previewNote);
     } catch (e) {
         if (copy) { try { copy.remove(); } catch (ignore) {} }
         alert("AutoFocus pilot stopped without modifying the original composition.\n" + e.toString());
