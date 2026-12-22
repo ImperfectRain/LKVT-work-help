@@ -6,11 +6,11 @@
         spreadBands:2.5,deadZone:0.20,minMove:90,minDwell:2.5,maxPerMinute:8,transition:0.33};
     function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
     function collectBursts(samples,band,cfg){
-        var accepted=[],stats={broad:0,short:0,spread:0},burst=null,quiet=0;
+        var accepted=[],stats={broad:0,shortEvents:0,spread:0},burst=null,quiet=0;
         function close(){
             if(!burst)return;
             if(burst.broad)stats.broad++;
-            else if(burst.n<cfg.minSamples)stats.short++;
+            else if(burst.n<cfg.minSamples)stats.shortEvents++;
             else if(burst.max-burst.min>band*cfg.spreadBands)stats.spread++;
             else accepted.push({start:burst.start,end:burst.end,y:burst.weighted/burst.weight,peak:burst.peak});
             burst=null;quiet=0;
@@ -26,7 +26,7 @@
             var weight=Math.max(0.00001,s.peak);burst.weighted+=s.y*weight;burst.weight+=weight;burst.peak=Math.max(burst.peak,s.peak);
         }
         // Do not accept an unfinished burst at the end of the scan.
-        if(burst)stats.short++;
+        if(burst)stats.shortEvents++;
         return {events:accepted,stats:stats};
     }
     function planMoves(candidates,geo,initial,start,end,frame,cfg,prior){
@@ -253,7 +253,7 @@
                 for(k=0;k<plan.moves.length;k++)try{safeMark(copy,plan.moves[k].time,"AUTO Focus "+(k+1)+" — review",frame);}catch(ignore){}
             }
             summary="Scanned "+samples.length+" samples; peak "+maximum.toFixed(4)+".\n"+
-              "Rejected broad/scroll: "+grouped.stats.broad+"; short or unresolved: "+grouped.stats.short+"; scattered: "+grouped.stats.spread+".\n"+
+              "Rejected broad/scroll: "+grouped.stats.broad+"; short or unresolved: "+grouped.stats.shortEvents+"; scattered: "+grouped.stats.spread+".\n"+
               "Persistent localized candidates: "+confirmed.length+"; failed persistence: "+rejectStable+"; boundary: "+edge+".\n"+
               "Already visible: "+plan.stats.visible+"; tiny/clamped: "+plan.stats.small+"; dwell/rate limit: "+(plan.stats.dwell+plan.stats.budget)+".";
         }else summary="The full panel fits vertically at its correct width. No panning is necessary.";
